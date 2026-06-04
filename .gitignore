@@ -1,0 +1,53 @@
+# Dependencies
+node_modules/
+.pnp.*
+.yarn/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.env
+*.egg-info/
+.dist/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+htmlcov/
+.coverage
+
+# Build / runtime
+.next/
+out/
+build/
+dist/
+
+# IDE
+.idea/
+.vscode/*
+!.vscode/extensions.json
+*.swp
+
+# OS
+.DS_Store
+Thumbs.db
+
+# Data / secrets
+.env.local
+.env.*.local
+*.pem
+
+# Artifacts (local dev)
+data/artifacts/
+uploads/
+
+# Docker
+*.log
+
+# Turbo / misc
+.turbo/
+
+# Cursor / local
+.cursor/
+agent-transcripts/

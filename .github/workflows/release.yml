@@ -1,0 +1,16 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*"
+
+jobs:
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build API image
+        run: docker build -t dataflowstudio/api:${{ github.ref_name }} ./apps/api
+      - name: Build Web image
+        run: docker build -t dataflowstudio/web:${{ github.ref_name }} ./apps/web

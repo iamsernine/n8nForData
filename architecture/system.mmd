@@ -1,0 +1,130 @@
+%% DataFlow Studio V1 — System Architecture
+%% View: https://mermaid.live or VS Code Mermaid extension
+
+flowchart TB
+    subgraph clients["Client Tier"]
+        Browser["Browser"]
+        WebApp["Next.js Web App<br/>React Flow · Tailwind · Zustand"]
+        Browser --> WebApp
+    end
+
+    subgraph edge["Edge / Ingress"]
+        Proxy["Reverse Proxy<br/>Caddy / Traefik · HTTPS"]
+    end
+
+    subgraph control["Control Plane — FastAPI"]
+        API["API Service<br/>REST · WebSocket · Auth"]
+        Router["API Routers<br/>auth · projects · workflows · executions"]
+        Services["Application Services<br/>workflow · execution · artifact"]
+        Compiler["Graph Compiler<br/>DAG · port validation"]
+        API --> Router --> Services
+        Services --> Compiler
+    end
+
+    subgraph data_plane["Data Plane — Worker"]
+        Worker["ARQ Worker<br/>Python process pool"]
+        Executor["Workflow Executor<br/>topological run"]
+        Registry["Node Registry<br/>38 sklearn nodes"]
+        NodeRuntime["Node Runtime<br/>BaseNode · ExecutionContext"]
+        Worker --> Executor --> NodeRuntime
+        Executor --> Registry
+    end
+
+    subgraph infra["Infrastructure"]
+        PG[("PostgreSQL<br/>metadata · runs · users")]
+        Redis[("Redis<br/>job queue · pub/sub")]
+        MinIO[("MinIO / S3<br/>parquet · joblib · plots")]
+    end
+
+    WebApp -->|"REST /api/v1"| Proxy
+    WebApp -->|"WS executions/stream"| Proxy
+    Proxy --> API
+
+    API -->|"enqueue job"| Redis
+    Redis -->|"consume"| Worker
+
+    API --> PG
+    Services --> PG
+    Worker --> PG
+    Executor -->|"read/write artifacts"| MinIO
+    API -->|"presigned URLs"| MinIO
+
+    Worker -->|"status events"| Redis
+    Redis -.->|"pub/sub"| API
+    API -.->|"WebSocket push"| WebApp
+
+---
+flowchart LR
+    subgraph api_layers["FastAPI Internal Layers"]
+        direction TB
+        L1["api/v1 routers — thin HTTP"]
+        L2["services — transactions · authz"]
+        L3["engine — compiler · executor · artifacts"]
+        L4["nodes — data · cleaning · transform · ml · eval · viz"]
+        L1 --> L2 --> L3 --> L4
+    end
+
+---
+flowchart TB
+    subgraph web_layers["Next.js Internal Layers"]
+        direction TB
+        Pages["app/ — routes · layouts"]
+        Features["features/ — auth · canvas · workflows · executions"]
+        Components["components/ — canvas · nodes · parameters · ui"]
+        Stores["stores/ — Zustand canvas + auth"]
+        Query["TanStack Query — server state"]
+        Lib["lib/ — api-client · utils"]
+        Pages --> Features --> Components
+        Features --> Stores
+        Features --> Query
+        Features --> Lib
+    end
+
+---
+erDiagram
+    users ||--o{ projects : owns
+    projects ||--o{ workflows : contains
+    workflows ||--o{ workflow_versions : versions
+    workflows ||--o{ executions : runs
+    workflow_versions ||--o{ executions : frozen_graph
+    executions ||--o{ node_executions : steps
+    executions ||--o{ artifacts : outputs
+    executions ||--o{ execution_logs : logs
+    node_executions ||--o{ artifact_links : io
+    artifacts ||--o{ artifact_links : linked
+    projects ||--o{ uploads : files
+    users ||--o{ refresh_tokens : sessions
+
+---
+sequenceDiagram
+    autonumber
+    actor U as User
+    participant W as Next.js
+    participant A as FastAPI
+    participant R as Redis
+    participant K as ARQ Worker
+    participant D as PostgreSQL
+    participant S as MinIO
+
+    U->>W: Click Run
+    W->>A: POST /workflows/{id}/execute
+    A->>A: compile graph
+    A->>D: insert execution + node_executions
+    A->>R: enqueue execute_workflow_task
+    A-->>W: 202 execution id
+
+    R->>K: deliver job
+    K->>D: status = running
+    loop each node in DAG
+        K->>S: load input artifacts
+        K->>K: node.execute sklearn
+        K->>S: save output artifacts
+        K->>D: update node_execution
+        K->>R: publish status event
+        R-->>A: pub/sub
+        A-->>W: WebSocket node.status_changed
+    end
+    K->>D: status = success
+    W->>A: GET artifacts / preview
+    A->>S: fetch blob
+    A-->>W: metrics · plots · preview

@@ -1,0 +1,22 @@
+# syntax=docker/dockerfile:1
+# Development image — hot reload
+# Requires package-lock.json (run: cd apps/web && npm install)
+FROM node:20-alpine
+
+WORKDIR /app
+
+RUN apk add --no-cache libc6-compat
+
+COPY package.json package-lock.json .npmrc ./
+# Cache npm downloads between builds; show progress (avoids "stuck" appearance)
+RUN --mount=type=cache,target=/root/.npm \
+    npm ci --prefer-offline --no-audit --no-fund --loglevel=info
+
+COPY . .
+
+ENV NEXT_TELEMETRY_DISABLED=1
+ENV HOSTNAME=0.0.0.0
+ENV WATCHPACK_POLLING=true
+
+EXPOSE 3000
+CMD ["npm", "run", "dev"]

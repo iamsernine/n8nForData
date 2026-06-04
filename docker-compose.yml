@@ -1,0 +1,184 @@
+# DataFlow Studio — full stack (development)
+# Usage:
+#   cp .env.example .env
+#   docker compose up --build
+#
+# URLs:
+#   Web:    http://localhost:3000
+#   API:    http://localhost:8000/docs
+#   MinIO:  http://localhost:9001 (console)
+
+name: dataflow-studio
+
+x-api-environment: &api-environment
+  DATAFLOW_ENV: development
+  DATAFLOW_DATABASE_URL: postgresql+asyncpg://dataflow:dataflow@postgres:5432/dataflow
+  DATAFLOW_DATABASE_URL_SYNC: postgresql+psycopg2://dataflow:dataflow@postgres:5432/dataflow
+  DATAFLOW_REDIS_URL: redis://redis:6379/0
+  DATAFLOW_S3_ENDPOINT: http://minio:9000
+  DATAFLOW_S3_ACCESS_KEY: dataflow
+  DATAFLOW_S3_SECRET_KEY: dataflowsecret
+  DATAFLOW_S3_BUCKET: dataflow-artifacts
+  DATAFLOW_S3_REGION: us-east-1
+  DATAFLOW_JWT_SECRET: ${DATAFLOW_JWT_SECRET:-dev-docker-secret-change-in-production-32b}
+  DATAFLOW_CORS_ORIGINS: http://localhost:3000,http://web:3000
+  DATAFLOW_NODE_CATALOG_PATH: /packages/shared/node-catalog.v1.json
+  DATAFLOW_MAX_UPLOAD_MB: "100"
+  DATAFLOW_MAX_ROWS: "2000000"
+
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: dataflow-postgres
+    environment:
+      POSTGRES_USER: dataflow
+      POSTGRES_PASSWORD: dataflow
+      POSTGRES_DB: dataflow
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U dataflow -d dataflow"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    networks:
+      - dataflow
+
+  redis:
+    image: redis:7-alpine
+    container_name: dataflow-redis
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    networks:
+      - dataflow
+
+  minio:
+    image: minio/minio:latest
+    container_name: dataflow-minio
+    command: server /data --console-address ":9001"
+    environment:
+      MINIO_ROOT_USER: dataflow
+      MINIO_ROOT_PASSWORD: dataflowsecret
+    ports:
+      - "9000:9000"
+      - "9001:9001"
+    volumes:
+      - minio_data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9000/minio/health/live"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    networks:
+      - dataflow
+
+  minio-init:
+    image: minio/mc:latest
+    container_name: dataflow-minio-init
+    depends_on:
+      minio:
+        condition: service_healthy
+    entrypoint: >
+      /bin/sh -c "
+      mc alias set dataflow http://minio:9000 dataflow dataflowsecret &&
+      mc mb dataflow/dataflow-artifacts --ignore-existing &&
+      echo 'MinIO bucket ready'
+      "
+    networks:
+      - dataflow
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: dataflow-api
+    environment:
+      <<: *api-environment
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./apps/api/app:/app/app
+      - ./packages/shared:/packages/shared:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - dataflow
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: dataflow-worker
+    entrypoint: ["/entrypoint-worker.sh"]
+    command: ["arq", "app.workers.settings.WorkerSettings"]
+    environment:
+      <<: *api-environment
+    volumes:
+      - ./apps/api/app:/app/app
+      - ./packages/shared:/packages/shared:ro
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      minio:
+        condition: service_healthy
+      minio-init:
+        condition: service_completed_successfully
+      api:
+        condition: service_healthy
+    networks:
+      - dataflow
+
+  web:
+    build:
+      context: ./apps/web
+      dockerfile: Dockerfile.dev
+    container_name: dataflow-web
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:8000/api/v1
+      NEXT_PUBLIC_WS_URL: ws://localhost:8000/api/v1
+    ports:
+      - "3000:3000"
+    volumes:
+      - ./apps/web/src:/app/src
+      - ./apps/web/public:/app/public
+      - ./apps/web/package.json:/app/package.json
+      - ./apps/web/next.config.ts:/app/next.config.ts
+      - ./apps/web/tsconfig.json:/app/tsconfig.json
+      - ./apps/web/tailwind.config.ts:/app/tailwind.config.ts
+      - ./apps/web/postcss.config.mjs:/app/postcss.config.mjs
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - dataflow
+
+networks:
+  dataflow:
+    driver: bridge
+
+volumes:
+  postgres_data:
+  minio_data:

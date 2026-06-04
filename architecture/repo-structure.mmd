@@ -1,0 +1,47 @@
+%% DataFlow Studio — Repository structure (monorepo)
+%% Companion to system.mmd
+
+flowchart TB
+    subgraph root["Repository root"]
+        DC["docker-compose.yml"]
+        MK["Makefile"]
+        ENV[".env.example"]
+        ARCH["architecture/*.mmd"]
+    end
+
+    subgraph apps["apps/"]
+        subgraph web["web/ — Next.js"]
+            WAPP["src/app/ routes"]
+            WCOMP["src/components/"]
+            WFEAT["src/features/"]
+            WSTORE["src/stores/"]
+        end
+        subgraph api["api/ — FastAPI"]
+            MAIN["app/main.py"]
+            ROUTERS["app/api/v1/"]
+            SVC["app/services/"]
+            ENG["app/engine/"]
+            NODES["app/nodes/"]
+            WRK["app/workers/"]
+            WS["app/ws/"]
+        end
+    end
+
+    subgraph pkg["packages/shared/"]
+        CAT["node-catalog.v1.json"]
+        SCHEMA["workflow-schema.v1.json"]
+    end
+
+    subgraph ops[".github/workflows/"]
+        CIAPI["ci-api.yml"]
+        CIWEB["ci-web.yml"]
+        REL["release.yml"]
+    end
+
+    root --> apps
+    root --> pkg
+    root --> ops
+    web --> pkg
+    api --> pkg
+    ROUTERS --> SVC --> ENG --> NODES
+    WRK --> ENG

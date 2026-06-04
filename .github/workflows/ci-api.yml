@@ -1,0 +1,38 @@
+name: CI API
+
+on:
+  push:
+    paths:
+      - "apps/api/**"
+      - "packages/shared/**"
+  pull_request:
+    paths:
+      - "apps/api/**"
+      - "packages/shared/**"
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: dataflow
+          POSTGRES_PASSWORD: dataflow
+          POSTGRES_DB: dataflow
+        ports:
+          - 5432:5432
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        working-directory: apps/api
+        run: pip install -e ".[dev]"
+      - name: Ruff
+        working-directory: apps/api
+        run: ruff check app
+      - name: Pytest
+        working-directory: apps/api
+        run: pytest tests/unit -v
