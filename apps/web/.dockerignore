@@ -3,7 +3,9 @@ node_modules
 out
 .git
 *.md
-.env*
+.env
+.env.*.local
+!.env.local
 !.env.example
 !package-lock.json
 !.npmrc

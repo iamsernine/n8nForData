@@ -34,13 +34,17 @@ dist/
 Thumbs.db
 
 # Data / secrets
-.env.local
+.env
 .env.*.local
+!apps/web/.env.local
+!.env.example
 *.pem
 
 # Artifacts (local dev)
 data/artifacts/
-uploads/
+data/executions/
+data/uploads/
+!data/.gitkeep
 
 # Docker
 *.log

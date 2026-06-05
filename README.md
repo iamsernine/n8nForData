@@ -23,9 +23,11 @@ docker compose logs -f
 
 | Service | URL |
 |---------|-----|
-| **Web** | http://localhost:3000 |
-| **API docs** | http://localhost:8000/docs |
-| **API health** | http://localhost:8000/health |
+| **Web** | http://127.0.0.1:3000 |
+| **API docs** | http://127.0.0.1:8000/docs |
+| **API health** | http://127.0.0.1:8000/health |
+
+> **Windows + Docker Desktop:** If `localhost` shows *connection reset*, use **`127.0.0.1`** instead of `localhost` (WSL `wslrelay` can hijack IPv6 `::1`).
 | **MinIO console** | http://localhost:9001 (user `dataflow` / pass `dataflowsecret`) |
 
 ### Stack services

@@ -23,12 +23,14 @@ class Settings(BaseSettings):
     s3_region: str = "us-east-1"
 
     jwt_secret: str = "dev-secret-change-in-production-32bytes!!"
-    jwt_access_expire_minutes: int = 15
-    jwt_refresh_expire_days: int = 7
+    jwt_access_expire_minutes: int = 480
+    jwt_refresh_expire_days: int = 30
 
-    cors_origins: str = "http://localhost:3000"
+    cors_origins: str = "http://127.0.0.1:3000,http://localhost:3000"
+    public_api_url: str | None = None
     max_upload_mb: int = 100
     max_rows: int = 2_000_000
+    data_dir: str = "./data"
 
     @property
     def cors_origin_list(self) -> list[str]:

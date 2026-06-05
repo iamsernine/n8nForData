@@ -25,7 +25,15 @@ class Workflow(Base):
     )
 
     project: Mapped["Project"] = relationship(back_populates="workflows")  # noqa: F821
-    versions: Mapped[list["WorkflowVersion"]] = relationship(back_populates="workflow")
+    versions: Mapped[list["WorkflowVersion"]] = relationship(
+        back_populates="workflow",
+        foreign_keys="WorkflowVersion.workflow_id",
+    )
+    current_version: Mapped["WorkflowVersion | None"] = relationship(
+        foreign_keys=[current_version_id],
+        post_update=True,
+        uselist=False,
+    )
 
 
 class WorkflowVersion(Base):
@@ -40,4 +48,7 @@ class WorkflowVersion(Base):
     created_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), ForeignKey("users.id"))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
 
-    workflow: Mapped["Workflow"] = relationship(back_populates="versions")
+    workflow: Mapped["Workflow"] = relationship(
+        back_populates="versions",
+        foreign_keys=[workflow_id],
+    )

@@ -5,6 +5,7 @@ export interface NodeCatalogEntry {
   label: string;
   category: NodeCategory;
   icon?: string;
+  implemented?: boolean;
   inputs: { name: string; type: string; required?: boolean }[];
   outputs: { name: string; type: string }[];
 }

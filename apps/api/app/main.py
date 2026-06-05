@@ -1,7 +1,8 @@
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app import __version__
 from app.api.router import api_router
@@ -10,6 +11,9 @@ from app.config import settings  # noqa: F401 — used in /ready
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    from app.engine.registry import import_nodes
+
+    import_nodes()
     yield
 
 
@@ -28,6 +32,12 @@ app.add_middleware(
 )
 
 app.include_router(api_router, prefix="/api/v1")
+
+
+@app.exception_handler(Exception)
+async def unhandled_exception_handler(_request: Request, exc: Exception):
+    """Return JSON (with CORS headers from middleware) instead of bare 500."""
+    return JSONResponse(status_code=500, content={"detail": str(exc)})
 
 
 @app.get("/health")

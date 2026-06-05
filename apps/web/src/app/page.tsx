@@ -9,8 +9,8 @@ export default function HomePage() {
         <Link href="/login" className="rounded bg-blue-600 px-4 py-2 text-white">
           Login
         </Link>
-        <Link href="/projects" className="rounded border border-neutral-600 px-4 py-2">
-          Projects
+        <Link href="/projects" className="rounded border border-neutral-600 px-4 py-2 text-white">
+          Open app
         </Link>
       </div>
     </main>

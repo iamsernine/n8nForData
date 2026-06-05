@@ -20,7 +20,9 @@ COPY packages/shared /packages/shared
 
 COPY docker/entrypoint-api.sh /entrypoint-api.sh
 COPY docker/entrypoint-worker.sh /entrypoint-worker.sh
-RUN chmod +x /entrypoint-api.sh /entrypoint-worker.sh
+# Strip Windows CRLF so exec does not fail with "no such file or directory"
+RUN sed -i 's/\r$//' /entrypoint-api.sh /entrypoint-worker.sh \
+    && chmod +x /entrypoint-api.sh /entrypoint-worker.sh
 
 ENV DATAFLOW_NODE_CATALOG_PATH=/packages/shared/node-catalog.v1.json
 ENV PYTHONUNBUFFERED=1

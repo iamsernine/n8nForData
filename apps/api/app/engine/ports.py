@@ -1,6 +1,6 @@
 """Port type compatibility matrix for graph validation."""
 
-PORT_TYPES = frozenset({"dataset", "split", "model", "predictions", "metrics", "plot"})
+PORT_TYPES = frozenset({"dataset", "split", "model", "predictions", "metrics", "plot", "trigger"})
 
 COMPATIBLE_TARGETS: dict[str, frozenset[str]] = {
     "dataset": frozenset({"dataset"}),
@@ -9,6 +9,7 @@ COMPATIBLE_TARGETS: dict[str, frozenset[str]] = {
     "predictions": frozenset({"predictions"}),
     "metrics": frozenset({"metrics"}),
     "plot": frozenset(),
+    "trigger": frozenset({"trigger"}),
 }
 
 
